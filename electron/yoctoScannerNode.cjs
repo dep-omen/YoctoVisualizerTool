@@ -130,7 +130,7 @@ function parseBblayersConf(content, bblayersPath) {
 
   const variables = {
     OEROOT: oeRoot,
-    TOPDIR: path.dirname(bblayersPath),
+    TOPDIR: path.dirname(path.dirname(bblayersPath)),
     FILE: bblayersPath
   };
 
@@ -230,7 +230,7 @@ function parseLayerConf(content, fallbackName) {
     // LAYERDEPENDS
     const depMatch = line.match(/^LAYERDEPENDS_([A-Za-z0-9_-]+)\s*(\+?=|=|\+=)\s*["']?([^"']+)["']?/);
     if (depMatch) {
-      const parts = depMatch[3].split(/\s+/).filter(Boolean);
+      const parts = depMatch[3].replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(Boolean);
       for (let p of parts) {
         // Strip optional version constraint e.g. "core:1" or "openembedded-layer:2"
         p = p.split(':')[0].trim();
@@ -541,14 +541,6 @@ async function scanYoctoProjectNative(rootPath, onProgress) {
       if (!fs.existsSync(resolvedDir) && oeRoot) {
         resolvedDir = path.resolve(oeRoot, rawPath.replace(/^\$\{OEROOT\}\/?/, ''));
       }
-      if (!fs.existsSync(resolvedDir)) {
-        // Search inside rootPath for matching directory name
-        const matchFound = await findFileRecursive(rootPath, 'layer.conf', 4);
-        if (matchFound) {
-          resolvedDir = path.dirname(path.dirname(matchFound));
-        }
-      }
-
       if (!fs.existsSync(resolvedDir)) {
         const missingLayer = {
           id: fallbackName,

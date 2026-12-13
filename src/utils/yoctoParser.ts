@@ -160,7 +160,9 @@ export function parseBblayersConf(
   // Initial variable map with OEROOT, TOPDIR, FILE
   const vars: Record<string, string> = {
     OEROOT: oeRoot,
-    TOPDIR: `${oeRoot}/build`,
+    TOPDIR: /\/conf\/bblayers\.conf$/.test(bblayersPath)
+      ? bblayersPath.replace(/\/conf\/bblayers\.conf$/, '')
+      : `${oeRoot}/build`,
     FILE: bblayersPath
   };
 

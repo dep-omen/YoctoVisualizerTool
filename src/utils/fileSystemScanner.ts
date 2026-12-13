@@ -158,7 +158,16 @@ async function resolveLayerDirectory(
   oeRoot: string,
   allDirMap: Map<string, FileSystemDirectoryHandle>
 ): Promise<{ handle: FileSystemDirectoryHandle; relativePath: string } | null> {
-  let clean = rawPath.replace(/\\/g, '/').trim();
+  const normalized: string[] = [];
+  for (const seg of rawPath.replace(/\\/g, '/').trim().split('/')) {
+    if (seg === '..') normalized.pop();
+    else if (seg && seg !== '.') normalized.push(seg);
+  }
+  const clean = (rawPath.trim().startsWith('/') ? '/' : '') + normalized.join('/');
+
+  if (allDirMap.has(clean)) {
+    return { handle: allDirMap.get(clean)!, relativePath: clean };
+  }
 
   // If path starts with resolved OEROOT, extract relative path
   if (oeRoot && clean.startsWith(oeRoot)) {
