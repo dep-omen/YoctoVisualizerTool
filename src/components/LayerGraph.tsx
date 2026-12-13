@@ -16,6 +16,7 @@ interface LayerGraphProps {
   searchFilter: string;
   layoutMode?: 'tree' | 'force';
   onLayoutModeChange?: (mode: 'tree' | 'force') => void;
+  treeReversed?: boolean;
 }
 
 const CATEGORY_COLORS: Record<LayerCategory, { fill: string; stroke: string; glow: string; text: string; label: string }> = {
@@ -82,7 +83,8 @@ export const LayerGraph = forwardRef<LayerGraphRef, LayerGraphProps>(({
   selectedLayer,
   onSelectLayer,
   searchFilter,
-  layoutMode = 'tree'
+  layoutMode = 'tree',
+  treeReversed = false
 }, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -96,6 +98,16 @@ export const LayerGraph = forwardRef<LayerGraphRef, LayerGraphProps>(({
   const nodesRef = useRef<GraphNode[]>([]);
   const linksRef = useRef<GraphLink[]>([]);
   const currentLayoutRef = useRef<'tree' | 'force'>(layoutMode);
+  const treeReversedRef = useRef(treeReversed);
+
+  const TREE_VERTICAL_GAP = 145;
+  const applyTreeOrientation = (nodes: GraphNode[], reversed: boolean) => {
+    const maxDepth = Math.max(0, ...nodes.map(n => n.depth || 0));
+    nodes.forEach(n => {
+      const lvl = reversed ? maxDepth - (n.depth || 0) : (n.depth || 0);
+      n.treeY = lvl * TREE_VERTICAL_GAP + 80;
+    });
+  };
 
   // Expose imperative methods: zoomToFit, exportPng, selectNodeById
   useImperativeHandle(ref, () => ({
@@ -413,7 +425,6 @@ export const LayerGraph = forwardRef<LayerGraphRef, LayerGraphProps>(({
 
     // Calculate hierarchical Tree (x, y) coordinates
     const horizontalGap = 180; // at least 160px gap
-    const verticalGap = 145;   // at least 120px gap
 
     const sortedLevels = Array.from(levelBuckets.keys()).sort((a, b) => a - b);
     sortedLevels.forEach(lvl => {
@@ -421,9 +432,9 @@ export const LayerGraph = forwardRef<LayerGraphRef, LayerGraphProps>(({
       const count = bucketNodes.length;
       bucketNodes.forEach((node, idx) => {
         node.treeX = (idx - (count - 1) / 2) * horizontalGap + width / 2;
-        node.treeY = lvl * verticalGap + 80;
       });
     });
+    applyTreeOrientation(nodes, treeReversedRef.current);
 
     // D3 Force Simulation
     const simulation = d3.forceSimulation<GraphNode, GraphLink>(nodes)
@@ -627,9 +638,10 @@ export const LayerGraph = forwardRef<LayerGraphRef, LayerGraphProps>(({
     };
   }, [config]);
 
-  // Handle Layout Mode Transitions (Tree <-> Force)
+  // Handle Layout Mode Transitions (Tree <-> Force) and tree flips
   useEffect(() => {
     currentLayoutRef.current = layoutMode;
+    treeReversedRef.current = treeReversed;
     if (!svgRef.current || !simulationRef.current) return;
     const svg = d3.select(svgRef.current);
     const simulation = simulationRef.current;
@@ -640,6 +652,7 @@ export const LayerGraph = forwardRef<LayerGraphRef, LayerGraphProps>(({
 
     if (layoutMode === 'tree') {
       simulation.stop();
+      applyTreeOrientation(nodes, treeReversed);
       nodes.forEach(d => {
         d.fx = d.treeX;
         d.fy = d.treeY;
@@ -686,7 +699,7 @@ export const LayerGraph = forwardRef<LayerGraphRef, LayerGraphProps>(({
       simulation.alpha(0.4).restart();
       setTimeout(() => fitGraphView(), 700);
     }
-  }, [layoutMode]);
+  }, [layoutMode, treeReversed]);
 
   // Handle Highlighting, Selection & Search updates
   useEffect(() => {

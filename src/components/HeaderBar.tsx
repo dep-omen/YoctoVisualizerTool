@@ -3,7 +3,7 @@ import { YoctoBuildConfig } from '../types';
 import { Logo } from './Logo';
 import {
   FolderOpen, Calculator, Maximize2, Download, FileCode, Layers, 
-  ChevronDown, AlertTriangle, Network, Search, Database, Sun, Moon
+  ChevronDown, AlertTriangle, Network, Search, Database, Sun, Moon, ArrowUpDown
 } from 'lucide-react';
 
 interface HeaderBarProps {
@@ -19,6 +19,8 @@ interface HeaderBarProps {
   orphanCount: number;
   layoutMode: 'tree' | 'force';
   onLayoutModeChange: (mode: 'tree' | 'force') => void;
+  treeReversed: boolean;
+  onTreeReversedChange: (reversed: boolean) => void;
   onOpenFolder: () => void;
   onFitGraph: () => void;
   onExportPng: () => void;
@@ -39,6 +41,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   orphanCount,
   layoutMode,
   onLayoutModeChange,
+  treeReversed,
+  onTreeReversedChange,
   onOpenFolder,
   onFitGraph,
   onExportPng,
@@ -169,6 +173,15 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               className={`flex items-center gap-1 px-3 py-1.5 rounded-[6px] text-[12px] transition ${layoutMode === 'force' ? 'bg-[var(--bg-secondary)] border border-[var(--border-strong)] text-[var(--text-primary)]' : 'bg-[var(--bg-tertiary)] border border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'}`}
             >
               Force
+            </button>
+            <button
+              onClick={() => onTreeReversedChange(!treeReversed)}
+              disabled={layoutMode !== 'tree'}
+              aria-pressed={treeReversed}
+              title={treeReversed ? 'Core layers at the bottom (click to put them on top)' : 'Core layers on top (click to put them at the bottom)'}
+              className={`flex items-center justify-center w-[32px] h-[30px] rounded-[6px] transition disabled:opacity-40 disabled:cursor-not-allowed ${treeReversed && layoutMode === 'tree' ? 'bg-[var(--bg-secondary)] border border-[var(--border-strong)] text-[var(--text-primary)]' : 'bg-[var(--bg-tertiary)] border border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'}`}
+            >
+              <ArrowUpDown className="w-3.5 h-3.5" />
             </button>
           </div>
         )}

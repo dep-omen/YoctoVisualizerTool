@@ -28,6 +28,7 @@ export default function App() {
   const [config, setConfig] = useState<YoctoBuildConfig | null>(null);
   const [activeTab, setActiveTab] = useState<'graph' | 'conflicts' | 'package-tracer' | 'bbappends' | 'estimator'>('graph');
   const [layoutMode, setLayoutMode] = useState<'tree' | 'force'>('tree');
+  const [treeReversed, setTreeReversed] = useState(false);
   const [selectedLayer, setSelectedLayer] = useState<YoctoLayer | null>(null);
   const [searchFilter, setSearchFilter] = useState<string>('');
   const [isScanning, setIsScanning] = useState<boolean>(false);
@@ -310,6 +311,8 @@ export default function App() {
         orphanCount={orphanCount}
         layoutMode={layoutMode}
         onLayoutModeChange={setLayoutMode}
+        treeReversed={treeReversed}
+        onTreeReversedChange={setTreeReversed}
         onOpenFolder={handleOpenFolder}
         onFitGraph={handleFitGraph}
         onExportPng={handleExportPng}
@@ -342,6 +345,7 @@ export default function App() {
                   searchFilter={searchFilter}
                   layoutMode={layoutMode}
                   onLayoutModeChange={setLayoutMode}
+                  treeReversed={treeReversed}
                 />
               </div>
 
