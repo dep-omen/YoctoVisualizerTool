@@ -645,6 +645,7 @@ export async function scanYoctoDirectory(
   for (const layer of parsedLayers) {
     const col = (layer.collections || [layer.collectionName]).find(c => c in priorityOverrides);
     if (col) {
+      layer.layerConfPriority = layer.priority;
       layer.priority = priorityOverrides[col];
     }
   }
