@@ -130,7 +130,7 @@ function parseBblayersConf(content, bblayersPath) {
 
   const variables = {
     OEROOT: oeRoot,
-    TOPDIR: path.dirname(bblayersPath),
+    TOPDIR: path.dirname(path.dirname(bblayersPath)),
     FILE: bblayersPath
   };
 
@@ -222,7 +222,7 @@ function parseLayerConf(content, fallbackName) {
     }
 
     // BBFILE_PRIORITY
-    const prioMatch = line.match(/^BBFILE_PRIORITY_([A-Za-z0-9_-]+)\s*=\s*["']?([0-9]+)["']?/);
+    const prioMatch = line.match(/^BBFILE_PRIORITY_([A-Za-z0-9_.-]+)\s*=\s*["']?([0-9]+)["']?/);
     if (prioMatch) {
       priority = parseInt(prioMatch[2], 10);
     }
@@ -230,7 +230,7 @@ function parseLayerConf(content, fallbackName) {
     // LAYERDEPENDS
     const depMatch = line.match(/^LAYERDEPENDS_([A-Za-z0-9_-]+)\s*(\+?=|=|\+=)\s*["']?([^"']+)["']?/);
     if (depMatch) {
-      const parts = depMatch[3].split(/\s+/).filter(Boolean);
+      const parts = depMatch[3].replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(Boolean);
       for (let p of parts) {
         // Strip optional version constraint e.g. "core:1" or "openembedded-layer:2"
         p = p.split(':')[0].trim();
@@ -280,6 +280,18 @@ function parseLayerConf(content, fallbackName) {
     seriesCompat,
     raw: content
   };
+}
+
+// BBFILE_PRIORITY_<collection>:forcevariable overrides take precedence over layer.conf
+function parsePriorityOverrides(content) {
+  const overrides = {};
+  for (const line of cleanBitbakeText(content)) {
+    const match = line.match(/^BBFILE_PRIORITY_(\S+?):forcevariable\s*(?:\?\?=|\?=|:=|=)\s*["']?(\d+)["']?\s*$/);
+    if (match) {
+      overrides[match[1]] = parseInt(match[2], 10);
+    }
+  }
+  return overrides;
 }
 
 function parseLocalConf(content) {
@@ -486,12 +498,14 @@ async function scanYoctoProjectNative(rootPath, onProgress) {
 
   let oeRoot = rootPath;
   let rawLayerPaths = [];
+  let priorityOverrides = {};
 
   if (!isFallbackMode) {
     const bblayersContent = await fs.promises.readFile(bblayersPath, 'utf-8');
     const parsedBblayers = parseBblayersConf(bblayersContent, bblayersPath);
     oeRoot = parsedBblayers.oeRoot;
     rawLayerPaths = parsedBblayers.layerPaths;
+    priorityOverrides = parsePriorityOverrides(bblayersContent);
   }
 
   // 2. Locate local.conf
@@ -508,6 +522,7 @@ async function scanYoctoProjectNative(rootPath, onProgress) {
     try {
       const localContent = await fs.promises.readFile(localConfPath, 'utf-8');
       localConfig = parseLocalConf(localContent);
+      priorityOverrides = { ...priorityOverrides, ...parsePriorityOverrides(localContent) };
     } catch (e) {}
   }
 
@@ -541,14 +556,6 @@ async function scanYoctoProjectNative(rootPath, onProgress) {
       if (!fs.existsSync(resolvedDir) && oeRoot) {
         resolvedDir = path.resolve(oeRoot, rawPath.replace(/^\$\{OEROOT\}\/?/, ''));
       }
-      if (!fs.existsSync(resolvedDir)) {
-        // Search inside rootPath for matching directory name
-        const matchFound = await findFileRecursive(rootPath, 'layer.conf', 4);
-        if (matchFound) {
-          resolvedDir = path.dirname(path.dirname(matchFound));
-        }
-      }
-
       if (!fs.existsSync(resolvedDir)) {
         const missingLayer = {
           id: fallbackName,
@@ -697,6 +704,14 @@ async function scanYoctoProjectNative(rootPath, onProgress) {
     throw new Error(
       "No layers found — could not find bblayers.conf or any layer.conf files in the selected directory."
     );
+  }
+
+  for (const layer of parsedLayers) {
+    const col = (layer.collections || [layer.collectionName]).find(c => c in priorityOverrides);
+    if (col) {
+      layer.layerConfPriority = layer.priority;
+      layer.priority = priorityOverrides[col];
+    }
   }
 
   // Ghost dependencies

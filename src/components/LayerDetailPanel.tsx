@@ -142,6 +142,11 @@ export const LayerDetailPanel: React.FC<LayerDetailPanelProps> = ({
             <div className="text-lg font-mono text-[var(--text-primary)] font-semibold">
               {layer.priority !== undefined ? layer.priority : '—'}
             </div>
+            {'layerConfPriority' in layer && (
+              <div className="text-[10px] font-mono text-[var(--text-muted)]" title="Overridden by BBFILE_PRIORITY :forcevariable in bblayers.conf/local.conf">
+                forcevariable (layer.conf: {layer.layerConfPriority ?? '—'})
+              </div>
+            )}
           </div>
           <div>
             <div className="text-[10px] uppercase text-[var(--text-muted)] mb-1 tracking-wider">Series</div>

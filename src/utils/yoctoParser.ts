@@ -160,7 +160,9 @@ export function parseBblayersConf(
   // Initial variable map with OEROOT, TOPDIR, FILE
   const vars: Record<string, string> = {
     OEROOT: oeRoot,
-    TOPDIR: `${oeRoot}/build`,
+    TOPDIR: /\/conf\/bblayers\.conf$/.test(bblayersPath)
+      ? bblayersPath.replace(/\/conf\/bblayers\.conf$/, '')
+      : `${oeRoot}/build`,
     FILE: bblayersPath
   };
 
@@ -512,6 +514,21 @@ export function parseLayerConf(content: string, layerFallbackName: string) {
     pattern: patternStr || undefined,
     raw: content
   };
+}
+
+/**
+ * Collect BBFILE_PRIORITY_<collection>:forcevariable overrides (e.g. from bblayers.conf or local.conf),
+ * which take precedence over the BBFILE_PRIORITY set in each layer.conf.
+ */
+export function parsePriorityOverrides(content: string): Record<string, number> {
+  const overrides: Record<string, number> = {};
+  for (const line of cleanBitbakeText(content)) {
+    const match = line.match(/^BBFILE_PRIORITY_(\S+?):forcevariable\s*(?:\?\?=|\?=|:=|=)\s*["']?(\d+)["']?\s*$/);
+    if (match) {
+      overrides[match[1]] = parseInt(match[2], 10);
+    }
+  }
+  return overrides;
 }
 
 /**

@@ -78,6 +78,7 @@ export interface YoctoLayer {
   path: string;
   absolutePath?: string;
   priority?: number;
+  layerConfPriority?: number; // set only when priority is overridden via :forcevariable
   seriesCompat: string[];
   dependsOn: string[]; // layer collection names (hard dependencies)
   dynamicDepends?: string[]; // BBFILES_DYNAMIC conditional dependencies (dynamic extensions)

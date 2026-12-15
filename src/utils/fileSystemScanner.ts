@@ -5,6 +5,7 @@ import {
   parseBblayersConf,
   parseLayerConf,
   parseLocalConf,
+  parsePriorityOverrides,
   parseRecipeFilename,
   resolveOeRoot
 } from './yoctoParser';
@@ -158,7 +159,16 @@ async function resolveLayerDirectory(
   oeRoot: string,
   allDirMap: Map<string, FileSystemDirectoryHandle>
 ): Promise<{ handle: FileSystemDirectoryHandle; relativePath: string } | null> {
-  let clean = rawPath.replace(/\\/g, '/').trim();
+  const normalized: string[] = [];
+  for (const seg of rawPath.replace(/\\/g, '/').trim().split('/')) {
+    if (seg === '..') normalized.pop();
+    else if (seg && seg !== '.') normalized.push(seg);
+  }
+  const clean = (rawPath.trim().startsWith('/') ? '/' : '') + normalized.join('/');
+
+  if (allDirMap.has(clean)) {
+    return { handle: allDirMap.get(clean)!, relativePath: clean };
+  }
 
   // If path starts with resolved OEROOT, extract relative path
   if (oeRoot && clean.startsWith(oeRoot)) {
@@ -369,6 +379,7 @@ export async function scanYoctoDirectory(
 
   let oeRoot = resolveOeRoot(bblayersResult ? bblayersResult.resolvedPath : rootDirHandle.name);
   let rawLayerPaths: string[] = [];
+  let priorityOverrides: Record<string, number> = {};
   const isFallbackMode = !bblayersResult;
   const discoveryMode: 'bblayers' | 'fallback' = isFallbackMode ? 'fallback' : 'bblayers';
 
@@ -377,6 +388,7 @@ export async function scanYoctoDirectory(
     const parsedBblayers = parseBblayersConf(bblayersContent, bblayersResult.resolvedPath);
     oeRoot = parsedBblayers.oeRoot;
     rawLayerPaths = parsedBblayers.layerPaths;
+    priorityOverrides = parsePriorityOverrides(bblayersContent);
   }
 
   // 2. Locate local.conf (only when bblayers.conf was found or local.conf exists)
@@ -395,6 +407,7 @@ export async function scanYoctoDirectory(
   if (localConfResult && !isFallbackMode) {
     const localContent = await readFileText(localConfResult.handle);
     localConfig = parseLocalConf(localContent);
+    priorityOverrides = { ...priorityOverrides, ...parsePriorityOverrides(localContent) };
   }
 
   const parsedLayers: YoctoLayer[] = [];
@@ -627,6 +640,14 @@ export async function scanYoctoDirectory(
     throw new Error(
       "No layers found — could not find bblayers.conf or any layer.conf files in the selected directory."
     );
+  }
+
+  for (const layer of parsedLayers) {
+    const col = (layer.collections || [layer.collectionName]).find(c => c in priorityOverrides);
+    if (col) {
+      layer.layerConfPriority = layer.priority;
+      layer.priority = priorityOverrides[col];
+    }
   }
 
   // 4. Identify ghost dependencies (dependencies in LAYERDEPENDS not in BBLAYERS)
